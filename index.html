@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>カエル連絡</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 360px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        h1 { font-size: 20px; color: #333; margin-top: 0; }
+        
+        /* メインの送信ボタン */
+        .btn-main {
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 160px;
+            height: 160px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(76, 175, 80, 0.3);
+            transition: transform 0.1s;
+            margin: 20px 0;
+        }
+        .btn-main:active { transform: scale(0.95); }
+
+        /* 設定エリア */
+        .settings {
+            text-align: left;
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+        label { font-size: 13px; color: #666; font-weight: bold; }
+        textarea, input {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0 15px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        .status { font-size: 12px; color: #888; min-height: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h1>🐸 カエル連絡</h1>
+    
+    <!-- タップ一発で送信/コピーするボタン -->
+    <button class="btn-main" onclick="handleOneTap()">今から<br>帰る！</button>
+    <div class="status" id="statusMessage"></div>
+
+    <!-- 変更可能な設定エリア -->
+    <div class="settings">
+        <label for="template">定型文</label>
+        <textarea id="template" rows="2">今から帰ります！</textarea>
+
+        <label>
+            <input type="checkbox" id="useLocation" checked> 現在地のURL（Google Map）を添付する
+        </label>
+    </div>
+</div>
+
+<script>
+    // 画面が開いたら、保存されている設定を読み込む
+    window.onload = function() {
+        if(localStorage.getItem('kaeru_template')) {
+            document.getElementById('template').value = localStorage.getItem('kaeru_template');
+        }
+        if(localStorage.getItem('kaeru_useLocation')) {
+            document.getElementById('useLocation').checked = localStorage.getItem('kaeru_useLocation') === 'true';
+        }
+    };
+
+    // 設定が変わったら自動保存
+    document.getElementById('template').onchange = saveSettings;
+    document.getElementById('useLocation').onchange = saveSettings;
+
+    function saveSettings() {
+        localStorage.setItem('kaeru_template', document.getElementById('template').value);
+        localStorage.setItem('kaeru_useLocation', document.getElementById('useLocation').checked);
+    }
+
+    // メイン処理：ワンタップで実行される関数
+    function handleOneTap() {
+        const template = document.getElementById('template').value;
+        const useLocation = document.getElementById('useLocation').checked;
+        const status = document.getElementById('statusMessage');
+
+        status.innerText = "処理中...";
+
+        if (useLocation && navigator.geolocation) {
+            // 位置情報を取得
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const mapUrl = `https://maps.google.com/?q=${lat},${lon}`;
+                    const fullText = `${template}\n${mapUrl}`;
+                    executeAction(fullText);
+                },
+                (error) => {
+                    status.innerText = "位置情報の取得に失敗。文字のみで処理します。";
+                    executeAction(template);
+                },
+                { timeout: 5000 }
+            );
+        } else {
+            executeAction(template);
+        }
+    }
+
+    // LINE起動、またはクリップボードコピーの実行
+    function executeAction(text) {
+        const status = document.getElementById('statusMessage');
+        
+        // 【選択肢A】LINEの共有画面を開く（自動送信はLINEの仕様上できないため、宛先を選ぶ画面になります）
+        // ※特定の友だちに一発で送りたい場合はLINE公式アカウント（Bot）を作る必要がありますが、個人利用ならこの共有リンクが一番手軽です。
+        const lineUrl = `https://line.me/R/share?text=${encodeURIComponent(text)}`;
+        
+        // 【選択肢B】クリップボードにコピー（LINE以外のアプリで送りたい場合便利）
+        navigator.clipboard.writeText(text).then(() => {
+            status.innerText = "メッセージをコピーしました！";
+            
+            // コピーと同時にLINEを開く
+            window.location.href = lineUrl;
+        }).catch(err => {
+            // コピー失敗時はLINE起動のみ試みる
+            window.location.href = lineUrl;
+        });
+    }
+</script>
+
+</body>
+</html>
